@@ -1,0 +1,133 @@
+{
+  "title": "Telekom Huawei ONT",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Huawei router",
+        "description": "Use the address and credentials for the local router administration page.",
+        "data": {
+          "host": "Router address",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Connect your Huawei router",
+        "description": "Use the address and credentials for the local router administration page.",
+        "data": {
+          "host": "Router address",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect your Huawei router",
+        "description": "Use the address and credentials for the local router administration page.",
+        "data": {
+          "host": "Router address",
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read the router. Check the address and network connection.",
+      "invalid_host": "Enter an HTTP or HTTPS address without a path.",
+      "invalid_auth": "The router rejected the username or password.",
+      "session_busy": "The router is busy or delaying logins. Try again after the current session ends.",
+      "unsupported": "This router or firmware is unsupported."
+    },
+    "abort": {
+      "already_configured": "This router is already configured.",
+      "wrong_device": "This address belongs to another router.",
+      "reauth_successful": "Credentials updated.",
+      "reconfigure_successful": "Router settings updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Router settings",
+        "data": {
+          "interval": "LAN check interval (minutes)",
+          "restart_enabled": "Enable scheduled restart",
+          "days": "Restart days",
+          "restart_time": "Restart time"
+        }
+      }
+    },
+    "error": {
+      "select_days": "Select at least one day."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu": {
+        "name": "CPU usage"
+      },
+      "memory": {
+        "name": "Memory usage"
+      },
+      "pon": {
+        "name": "GPON registration"
+      },
+      "tx": {
+        "name": "Optical transmit power"
+      },
+      "rx": {
+        "name": "Optical receive power"
+      },
+      "voltage": {
+        "name": "Optical module voltage"
+      },
+      "temperature": {
+        "name": "Optical module temperature"
+      },
+      "bias": {
+        "name": "Laser bias current"
+      },
+      "wifi_clients": {
+        "name": "Wi-Fi clients"
+      },
+      "wired_clients": {
+        "name": "Wired clients"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Router connectivity"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Refresh diagnostics"
+      },
+      "reboot": {
+        "name": "Restart router"
+      }
+    },
+    "switch": {
+      "guest_wifi": {
+        "name": "Guest Wi-Fi {slot}"
+      }
+    },
+    "text": {
+      "guest_ssid": {
+        "name": "Guest Wi-Fi {slot} name"
+      }
+    }
+  }
+}

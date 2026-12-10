@@ -1,0 +1,53 @@
+# Telekom Huawei ONT for Home Assistant
+
+See your fiber connection and control your Huawei router from its Home Assistant device page. Tested with the Telekom Srbija **Huawei HG8145X6-6Te**, firmware **V5R022C10S650**, on Home Assistant Core **2026.12.1**. The integration talks directly to the router on your LAN using its web administration interface. MQTT, an app container and a separate monitoring service are unnecessary.
+
+<!-- ha-marketplace:exclude-start -->
+## Install from GitHub
+
+1. In Home Assistant **2026.11 or newer**, open **Settings → Marketplace → Add from link**. Paste the repository URL below. If prompted, connect GitHub to the Marketplace.
+2. Select **Telekom Huawei ONT → Install**.
+3. Select **Add integration**, enter the router address, username and password, and submit. The router appears under **Settings → Devices & services → Telekom Huawei ONT**. First-time Marketplace installation supports setup immediately.
+
+```text
+https://github.com/krcha/home-assistant-telekom-huawei-ont
+```
+
+[Open the router setup form after installing](https://my.home-assistant.io/redirect/config_flow_start/?domain=huawei_ont)
+
+For a manual installation, copy the release’s `custom_components/huawei_ont` folder into `config/custom_components/`, restart Home Assistant and open the same setup form. [Home Assistant Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/)
+<!-- ha-marketplace:exclude-end -->
+
+## Connect the router
+
+Use the address you open for the router’s own administration page, for example `http://192.168.100.1`, and the same local account. The form suggests `admin`. Enter the password assigned to your ONT. Use HTTPS if your firmware supports it and Home Assistant trusts its certificate. HTTP sends the login over the local network without encryption.
+
+To change the address or credentials later, open **Devices & services → Telekom Huawei ONT → ⋮ → Reconfigure**. Home Assistant recognizes each router by its serial number.
+
+## On the device page
+
+| Feature | What you get |
+| --- | --- |
+| Connectivity | Whether the router’s local administration page responds |
+| Optical link | GPON registration, transmit and receive power (dBm), module temperature, voltage and laser bias current |
+| System and clients | CPU and memory use, online Wi-Fi and wired client counts |
+| Guest Wi-Fi | A switch and editable network name for each existing secondary SSID |
+| Maintenance | Refresh diagnostics on demand or restart the router |
+
+Home Assistant checks reachability every **15 minutes** by default. In **Configure**, choose 10, 15, 30 or 60 minutes. Reachability checks use the public login page. Detailed readings need a short admin session approximately once an hour. Manual refresh and controls also sign in. The integration logs out after each operation, including failed reads. If the router refuses a session, the next scheduled check tries again. After two hours without a successful reading, diagnostics show as unavailable. No bandwidth tests run.
+
+**Guest Wi-Fi** controls only secondary SSIDs already configured on the router. If none exist, create a secondary SSID in the router interface and press **Refresh diagnostics**. Enabling a profile requires WPA2-Personal with AES. The switch reads the result back from the router. The name field accepts up to 32 UTF-8 bytes. Guest isolation depends on the router configuration.
+
+**Scheduled restart** is off by default. Under **Configure**, enable it, select at least one weekday and set a time in Home Assistant’s time zone. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
+
+## Migrating from an MQTT-based monitor
+
+After checking the native device, point any dashboard cards or automations at its new entities. Disable the previous Huawei monitor and its restart schedule to avoid duplicate polling or restarts. Other devices can keep using their existing MQTT integration.
+
+## Development
+
+The tests use an in-process router with fictitious values. Run them from the repository root in an environment with Home Assistant installed.
+
+```sh
+python -m unittest discover -s tests -v
+```

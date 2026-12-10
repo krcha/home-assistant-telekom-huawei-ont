@@ -1,0 +1,133 @@
+{
+  "title": "Telekom Huawei ONT",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Poveži Huawei ruter",
+        "description": "Unesi adresu i podatke za prijavu u lokalnu administraciju rutera.",
+        "data": {
+          "host": "Adresa rutera",
+          "username": "Korisničko ime",
+          "password": "Lozinka"
+        }
+      },
+      "reconfigure": {
+        "title": "Poveži Huawei ruter",
+        "description": "Unesi adresu i podatke za prijavu u lokalnu administraciju rutera.",
+        "data": {
+          "host": "Adresa rutera",
+          "username": "Korisničko ime",
+          "password": "Lozinka"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Poveži Huawei ruter",
+        "description": "Unesi adresu i podatke za prijavu u lokalnu administraciju rutera.",
+        "data": {
+          "host": "Adresa rutera",
+          "username": "Korisničko ime",
+          "password": "Lozinka"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Očitavanje nije uspelo. Proveri adresu i mrežnu vezu.",
+      "invalid_host": "Unesi HTTP ili HTTPS adresu bez putanje.",
+      "invalid_auth": "Ruter nije prihvatio korisničko ime ili lozinku.",
+      "session_busy": "Ruter je zauzet ili privremeno odlaže prijave. Pokušaj po završetku trenutne sesije.",
+      "unsupported": "Ovaj model ili firmver nije podržan."
+    },
+    "abort": {
+      "already_configured": "Ovaj ruter je već povezan.",
+      "wrong_device": "Na ovoj adresi je drugi ruter.",
+      "reauth_successful": "Podaci za prijavu su ažurirani.",
+      "reconfigure_successful": "Podešavanja rutera su ažurirana."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Podešavanja rutera",
+        "data": {
+          "interval": "Provera dostupnosti (minuti)",
+          "restart_enabled": "Uključi zakazani restart",
+          "days": "Dani za restart",
+          "restart_time": "Vreme restarta"
+        }
+      }
+    },
+    "error": {
+      "select_days": "Izaberi bar jedan dan."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "mon": "Ponedeljak",
+        "tue": "Utorak",
+        "wed": "Sreda",
+        "thu": "Četvrtak",
+        "fri": "Petak",
+        "sat": "Subota",
+        "sun": "Nedelja"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu": {
+        "name": "Opterećenje procesora"
+      },
+      "memory": {
+        "name": "Zauzeće memorije"
+      },
+      "pon": {
+        "name": "GPON registracija"
+      },
+      "tx": {
+        "name": "Predajna optička snaga"
+      },
+      "rx": {
+        "name": "Prijemna optička snaga"
+      },
+      "voltage": {
+        "name": "Napon optičkog modula"
+      },
+      "temperature": {
+        "name": "Temperatura optičkog modula"
+      },
+      "bias": {
+        "name": "Struja lasera"
+      },
+      "wifi_clients": {
+        "name": "Wi-Fi klijenti"
+      },
+      "wired_clients": {
+        "name": "Žični klijenti"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Dostupnost rutera"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Očitaj dijagnostiku"
+      },
+      "reboot": {
+        "name": "Restartuj ruter"
+      }
+    },
+    "switch": {
+      "guest_wifi": {
+        "name": "Guest Wi-Fi {slot}"
+      }
+    },
+    "text": {
+      "guest_ssid": {
+        "name": "Ime Guest Wi-Fi mreže {slot}"
+      }
+    }
+  }
+}
