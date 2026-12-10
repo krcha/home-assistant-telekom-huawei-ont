@@ -1,70 +1,83 @@
 # Telekom Huawei ONT for Home Assistant
 
-See your fiber connection and control your Huawei router from its Home Assistant device page. Tested with the Telekom Srbija **Huawei HG8145X6-6Te**, firmware **V5R022C10S650**, on Home Assistant Core **2026.12.1**. The integration talks directly to the router on your LAN using its web administration interface. MQTT, an app container and a separate monitoring service are unnecessary.
+[Uputstvo na srpskom](README.sr.md)
+
+Monitor the fiber link, switch Wi-Fi bands on or off, and schedule restarts on the Telekom Srbija **Huawei HG8145X6-6Te**. Home Assistant connects directly over your LAN without an MQTT broker.
+
+Tested with firmware **V5R022C10S650** and Home Assistant Core **2026.12.1**.
 
 <!-- ha-marketplace:exclude-start -->
 ## Install from GitHub
 
-[Open Telekom Huawei ONT in your Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=krcha&repository=home-assistant-telekom-huawei-ont&category=integration)
+1. In Home Assistant **2026.11 or later**, open [Telekom Huawei ONT in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=krcha&repository=home-assistant-telekom-huawei-ont&category=integration). If prompted, connect your GitHub account.
+2. Choose **Install**, then **Add integration**. [Open the router setup form](https://my.home-assistant.io/redirect/config_flow_start/?domain=huawei_ont)
 
-1. Open the link above in Home Assistant **2026.11 or newer**. You can also paste the repository URL into **Settings → Marketplace → Add from link**. If prompted, connect GitHub to the Marketplace.
-2. Select **Telekom Huawei ONT → Install**.
-3. Select **Add integration**, enter the router address, username and password, and submit. The router appears under **Settings → Devices & services → Telekom Huawei ONT**. First-time Marketplace installation supports setup immediately.
-
-```text
-https://github.com/krcha/home-assistant-telekom-huawei-ont
-```
-
-[Open the router setup form after installing](https://my.home-assistant.io/redirect/config_flow_start/?domain=huawei_ont)
-
-For a manual installation, copy the release’s `custom_components/huawei_ont` folder into `config/custom_components/`, restart Home Assistant and open the same setup form. [Home Assistant Marketplace documentation](https://www.home-assistant.io/integrations/marketplace/)
+You can also paste `https://github.com/krcha/home-assistant-telekom-huawei-ont` into **Settings → Marketplace → Add from link**. For a manual install, copy `custom_components/huawei_ont` from a [release](https://github.com/krcha/home-assistant-telekom-huawei-ont/releases/latest) into your configuration folder at `config/custom_components/huawei_ont`, then restart Home Assistant and open the setup form.
 <!-- ha-marketplace:exclude-end -->
 
 ## Connect the router
 
-The first setup form is prefilled for the Telekom Srbija configuration tested here: **192.168.1.1**, username **admin**, password **`20HWont17.`** (including the final period). Confirm the form or replace these values with those for your router. Use HTTPS if your firmware supports it and Home Assistant trusts its certificate. HTTP sends the login over the local network without encryption.
+Enter the login for your router’s web interface. The form is prefilled for Telekom.
 
-To change the address or credentials later, open **Devices & services → Telekom Huawei ONT → ⋮ → Reconfigure**. Home Assistant recognizes each router by its serial number.
+| Address | Username | Password |
+| --- | --- | --- |
+| `192.168.1.1` | `admin` | `20HWont17.` |
 
-## On the device page
+Include the final period in the password. A bare IP address sends the login over HTTP, unencrypted. Use `https://` if your router supports it and Home Assistant trusts its certificate.
 
-| Feature | What you get |
+Open **Settings → Devices & services → Telekom Huawei ONT** to find the router. If its address or password changes, choose **⋮ → Reconfigure** on the integration entry.
+
+## Restart the router
+
+**Restart router** reboots it immediately and interrupts the connection. For recurring restarts, choose which device should keep the schedule.
+
+| When you want the restart | Where to set it |
 | --- | --- |
-| Connectivity | Whether the local administration page responds, ICMP packet loss and average response time |
-| Optical link | GPON registration, transmit and receive power (dBm), module temperature, voltage and laser bias current |
-| System and clients | CPU and memory use, online Wi-Fi and wired client counts |
-| Wi-Fi bands | Independent 2.4 GHz and 5 GHz radio switches, with state read back from the router |
-| Guest Wi-Fi | A switch and editable network name for each existing secondary SSID |
-| Maintenance | Time of the last successful reading, refresh on demand and router restart |
+| **At an exact time**, e.g. Mondays at 04:00 and Saturdays at 06:30 | In the integration, open **Configure → Weekly restart times**. Add each time, select its weekdays, then turn on **Enable scheduled restart**. |
+| **After a number of days**, even while Home Assistant is offline | On the device page, set **Running days before restart** (1–365), **Restart window start** and **Restart window end**. Turn on **Router-managed restart**. |
 
-Home Assistant checks reachability every **15 minutes** by default. In **Configure**, choose 10, 15, 30 or 60 minutes. Reachability checks use the public login page. Three local ICMP probes measure response time and packet loss. If the host cannot send ICMP, the other readings still work. Detailed readings need a short admin session approximately once an hour. Manual refresh and controls also sign in. The integration logs out after each operation, including failed reads. If the router refuses a session, the next scheduled check tries again. After two hours without a successful reading, diagnostics show as unavailable. No bandwidth tests run.
+The weekly schedule starts disabled. It uses Home Assistant’s time zone, skips missed times and runs once if two entries overlap or the clock repeats an hour. Switch it off to pause it and keep your times.
 
-**Guest Wi-Fi** controls only secondary SSIDs already configured on the router. If none exist, create a secondary SSID in the router interface and press **Refresh diagnostics**. Enabling a profile requires WPA2-Personal with AES. The switch reads the result back from the router. The name field accepts up to 32 UTF-8 bytes. Guest isolation depends on the router configuration.
-
-**Weekly restart in Home Assistant.** This schedule is off by default. In **Configure → Weekly restart times**, add a time and select its weekdays. Add another entry for a different hour, including a second restart on the same day. Enable the schedule when ready. Overlapping entries run once per minute, including when clocks go back. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
-
-**Automatic restart on the router.** On the Huawei device page, set **Running days before restart** (1–365) and the start and end of the restart window, then turn on **Router-managed restart**. These settings are saved on the ONT and work while Home Assistant is offline. The firmware uses uptime and traffic conditions within one local time window. It has no weekday selector or exact-time guarantee. Keep the end later than the start on the same day. If moving the whole window later than its current end, change the end first. The switch attributes show the router’s traffic threshold and quiet period. The device policy and the HA weekly timer are independent. Enable only the one you want to run.
-
-**Wi-Fi radios.** Each switch controls a whole frequency band, including secondary SSIDs on it. Devices using that band lose connectivity when you turn it off. Use a wired Home Assistant host if you need to control both bands independently of Wi-Fi availability.
+For router-managed restarts, **15 days, 02:00–05:30** means the firmware waits for low traffic in that window after 15 days of uptime. The window must end later the same day. To move it past its current end, edit the end first. The switch shows the traffic threshold (`traffic_limit_kbps`) and quiet period (`quiet_minutes`) in its attributes. Each scheduler has its own switch.
 
 ### Dashboard schedule editor
 
-Add a manual card to your dashboard and select the restart schedule switch from the router’s device page. The card ships with the integration. Choose **Edit schedule** to pick days and times, then **Save**. The integration options and the card edit the same schedule.
+To edit the weekly schedule from a dashboard, add a **Manual** card and paste the YAML below. Replace the example entity ID with the **Restart schedule** switch ID from your device page.
 
 ```yaml
 type: custom:huawei-ont-restart-card
 entity: switch.huawei_hg8145x6_6te_restart_schedule
 ```
 
-Use the entity ID shown on your installation. The card follows the Home Assistant language and also accepts `language: sr` for Serbian.
+Choose **Edit schedule**, then **Save**. Changes also appear in **Configure**. Add `language: sr` to show the card in Serbian.
+
+## Wi-Fi and guest networks
+
+- **Wi-Fi 2.4 GHz** and **Wi-Fi 5 GHz** switch each radio independently. Turning a band off disconnects devices and guest networks using it. If Home Assistant connects over that band, it needs another path to turn the radio back on, such as Ethernet.
+- **Guest Wi-Fi** turns an existing secondary network on or off. The adjacent name field changes its SSID (up to 32 UTF-8 bytes). To add one, create the secondary SSID on the router with WPA2-Personal and AES, then choose **Refresh diagnostics** in Home Assistant. The router’s settings determine whether guests can reach your LAN.
+
+## On the device page
+
+| Readings | What they measure |
+| --- | --- |
+| Optical link | GPON registration, transmit and receive power (dBm), module temperature, voltage and laser bias current |
+| Router | CPU and memory use, counts of connected Wi-Fi and wired devices |
+| LAN | Reachability of the router’s login page, average ping time and packet loss between Home Assistant and the router |
+| Last diagnostic reading | Time of the last successful detailed reading. Choose **Refresh diagnostics** for a new one. |
+
+The LAN check opens the login page and sends three pings every **15 minutes**. Under **Configure**, choose **10, 15, 30 or 60 minutes**. Detailed readings run about once an hour. For these readings and for router commands, Home Assistant opens a short admin session and requests logout when finished.
+
+If the admin session is busy, automatic polling retries on the next check. Detailed sensors become unavailable after two hours without a successful reading. If only ping readings are missing, check whether the Home Assistant host can send ICMP to the router.
 
 ## Migrating from an MQTT-based monitor
 
-After checking the native device, point any dashboard cards or automations at its new entities. Disable the previous Huawei monitor and its restart schedule to avoid duplicate polling or restarts. Other devices can keep using their existing MQTT integration.
+Once the new device appears, point your cards and automations at its entities. Disable the old Huawei monitor and its restart timer to avoid duplicate restarts and logins.
 
 ## Development
 
-The tests use an in-process router with fictitious values. Run them from the repository root in an environment with Home Assistant installed.
+The integration is written in Python. The local router client is in [router.py](custom_components/huawei_ont/router.py). The only JavaScript is the [weekly schedule card](custom_components/huawei_ont/restart-card.js).
+
+Run the tests from the repository root with Home Assistant and the integration dependencies installed. They use a simulated router.
 
 ```sh
 python -m unittest discover -s tests -v
