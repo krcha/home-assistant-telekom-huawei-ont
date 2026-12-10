@@ -5,7 +5,9 @@ See your fiber connection and control your Huawei router from its Home Assistant
 <!-- ha-marketplace:exclude-start -->
 ## Install from GitHub
 
-1. In Home Assistant **2026.11 or newer**, open **Settings → Marketplace → Add from link**. Paste the repository URL below. If prompted, connect GitHub to the Marketplace.
+[Open Telekom Huawei ONT in your Home Assistant Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=krcha&repository=home-assistant-telekom-huawei-ont&category=integration)
+
+1. Open the link above in Home Assistant **2026.11 or newer**. You can also paste the repository URL into **Settings → Marketplace → Add from link**. If prompted, connect GitHub to the Marketplace.
 2. Select **Telekom Huawei ONT → Install**.
 3. Select **Add integration**, enter the router address, username and password, and submit. The router appears under **Settings → Devices & services → Telekom Huawei ONT**. First-time Marketplace installation supports setup immediately.
 
