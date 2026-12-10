@@ -51,13 +51,18 @@
         "data": {
           "interval": "LAN check interval (minutes)",
           "restart_enabled": "Enable scheduled restart",
-          "days": "Restart days",
-          "restart_time": "Restart time"
+          "periods": "Weekly restart times"
         }
       }
     },
     "error": {
-      "select_days": "Select at least one day."
+      "select_days": "Select at least one day.",
+      "invalid_time": "Enter a time in hours and minutes.",
+      "invalid_schedule": "Check the restart times.",
+      "empty_schedule": "Add a time before enabling the schedule."
+    },
+    "abort": {
+      "schedule_changed": "Settings changed in another session. Reopen the form."
     }
   },
   "selector": {
@@ -70,6 +75,12 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      }
+    },
+    "periods": {
+      "fields": {
+        "days": "Days",
+        "time": "Time"
       }
     }
   },
@@ -131,6 +142,9 @@
     "switch": {
       "guest_wifi": {
         "name": "Guest Wi-Fi {slot}"
+      },
+      "restart_schedule": {
+        "name": "Restart schedule"
       }
     },
     "text": {

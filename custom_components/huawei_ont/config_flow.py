@@ -13,6 +13,7 @@ from .const import (
     DOMAIN,
     INTERVALS,
 )
+from .schedule import normalize_periods, periods_for
 from .router import InvalidAuth, Router, RouterError, SessionBusy, Unsupported
 
 
@@ -97,37 +98,67 @@ class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class RouterOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        options = self.config_entry.options
+        entry = self.config_entry
+        if user_input is None:
+            self._baseline = dict(entry.options)
+        options = entry.options
         errors = {}
         if user_input is not None:
-            if user_input["restart_enabled"] and not user_input.get("days"):
-                errors["days"] = "select_days"
+            if self._baseline != dict(options):
+                return self.async_abort(reason="schedule_changed")
+            try:
+                periods = normalize_periods(user_input.get("periods", []))
+                if user_input["restart_enabled"] and not periods:
+                    raise ValueError("empty_schedule")
+            except ValueError as err:
+                errors["periods"] = str(err)
             else:
-                return self.async_create_entry(data=user_input)
-        options = user_input or options
+                return self.async_create_entry(
+                    data={
+                        "interval": user_input["interval"],
+                        "restart_enabled": user_input["restart_enabled"],
+                        "periods": periods,
+                    }
+                )
+        current = user_input or options
         return self.async_show_form(
             step_id="init",
             errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(
-                        "interval", default=options.get("interval", "15")
+                        "interval", default=current.get("interval", "15")
                     ): selector.SelectSelector(
                         selector.SelectSelectorConfig(options=list(INTERVALS))
                     ),
                     vol.Required(
-                        "restart_enabled", default=options.get("restart_enabled", False)
+                        "restart_enabled", default=current.get("restart_enabled", False)
                     ): bool,
                     vol.Optional(
-                        "days", default=options.get("days", ["sun"])
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=list(DAYS), multiple=True, translation_key="days"
+                        "periods", default=periods_for(current)
+                    ): selector.ObjectSelector(
+                        selector.ObjectSelectorConfig(
+                            multiple=True,
+                            label_field="time",
+                            translation_key="periods",
+                            fields={
+                                "days": {
+                                    "required": True,
+                                    "selector": selector.SelectSelector(
+                                        selector.SelectSelectorConfig(
+                                            options=list(DAYS),
+                                            multiple=True,
+                                            translation_key="days",
+                                        )
+                                    ),
+                                },
+                                "time": {
+                                    "required": True,
+                                    "selector": selector.TimeSelector(),
+                                },
+                            },
                         )
                     ),
-                    vol.Required(
-                        "restart_time", default=options.get("restart_time", "04:00:00")
-                    ): selector.TimeSelector(),
                 }
             ),
         )

@@ -51,13 +51,18 @@
         "data": {
           "interval": "Provera dostupnosti (minuti)",
           "restart_enabled": "Uključi zakazani restart",
-          "days": "Dani za restart",
-          "restart_time": "Vreme restarta"
+          "periods": "Nedeljni termini za restart"
         }
       }
     },
     "error": {
-      "select_days": "Izaberi bar jedan dan."
+      "select_days": "Izaberi bar jedan dan.",
+      "invalid_time": "Unesi sate i minute.",
+      "invalid_schedule": "Proveri termine restarta.",
+      "empty_schedule": "Dodaj termin pre uključivanja rasporeda."
+    },
+    "abort": {
+      "schedule_changed": "Podešavanja su izmenjena u drugoj sesiji. Otvori obrazac ponovo."
     }
   },
   "selector": {
@@ -70,6 +75,12 @@
         "fri": "Petak",
         "sat": "Subota",
         "sun": "Nedelja"
+      }
+    },
+    "periods": {
+      "fields": {
+        "days": "Dani",
+        "time": "Vreme"
       }
     }
   },
@@ -131,6 +142,9 @@
     "switch": {
       "guest_wifi": {
         "name": "Guest Wi-Fi {slot}"
+      },
+      "restart_schedule": {
+        "name": "Raspored restarta"
       }
     },
     "text": {

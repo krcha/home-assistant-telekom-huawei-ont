@@ -40,7 +40,18 @@ Home Assistant checks reachability every **15 minutes** by default. In **Configu
 
 **Guest Wi-Fi** controls only secondary SSIDs already configured on the router. If none exist, create a secondary SSID in the router interface and press **Refresh diagnostics**. Enabling a profile requires WPA2-Personal with AES. The switch reads the result back from the router. The name field accepts up to 32 UTF-8 bytes. Guest isolation depends on the router configuration.
 
-**Scheduled restart** is off by default. Under **Configure**, enable it, select at least one weekday and set a time in Home Assistant’s time zone. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
+**Scheduled restart** is off by default. In **Configure → Weekly restart times**, add a time and select its weekdays. Add another entry for a different hour, including a second restart on the same day. Enable the schedule when ready. Overlapping entries run once per minute, including when clocks go back. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
+
+### Dashboard schedule editor
+
+Add a manual card to your dashboard and select the restart schedule switch from the router’s device page. The card ships with the integration. Choose **Edit schedule** to pick days and times, then **Save**. The integration options and the card edit the same schedule.
+
+```yaml
+type: custom:huawei-ont-restart-card
+entity: switch.huawei_hg8145x6_6te_restart_schedule
+```
+
+Use the entity ID shown on your installation. The card follows the Home Assistant language and also accepts `language: sr` for Serbian.
 
 ## Migrating from an MQTT-based monitor
 
