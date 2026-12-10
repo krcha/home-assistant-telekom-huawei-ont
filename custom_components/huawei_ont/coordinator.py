@@ -4,6 +4,10 @@ from dataclasses import replace
 from datetime import timedelta
 import logging
 from time import monotonic
+from urllib.parse import urlsplit
+
+from icmplib import ICMPLibError, SocketPermissionError, async_ping
+from homeassistant.util import dt as dt_util
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -31,6 +35,9 @@ class Coordinator(DataUpdateCoordinator):
         )
         self.sample = sample
         self.last_read = monotonic() if sample else None
+        self.last_detail = dt_util.utcnow() if sample else None
+        self.ping_values = {}
+        self._privileged_ping = False
         self.online = sample is not None
         self.guard = asyncio.Lock()
         self._first = True
@@ -39,8 +46,27 @@ class Coordinator(DataUpdateCoordinator):
     def fresh(self):
         return self.last_read is not None and monotonic() - self.last_read < 7200
 
+    async def _measure_lan(self):
+        host = urlsplit(self.router.address).hostname
+        self.ping_values = {}
+        for privileged in (True,) if self._privileged_ping else (False, True):
+            try:
+                result = await async_ping(
+                    host, count=3, interval=0.2, timeout=1, privileged=privileged
+                )
+            except SocketPermissionError:
+                continue
+            except (ICMPLibError, OSError, TimeoutError):
+                return
+            self._privileged_ping = privileged
+            self.ping_values["packet_loss"] = round(result.packet_loss * 100, 1)
+            if result.packets_received:
+                self.ping_values["round_trip_time"] = round(result.avg_rtt, 2)
+            return
+
     async def _async_update_data(self):
         async with self.guard:
+            await self._measure_lan()
             if self._first:
                 self._first = False
                 if self.sample:
@@ -68,6 +94,7 @@ class Coordinator(DataUpdateCoordinator):
             raise RouterError("The address belongs to another router.")
         self.sample = sample
         self.last_read = monotonic()
+        self.last_detail = dt_util.utcnow()
         self.online = True
 
     async def action(self, action, *args, **kwargs):
@@ -75,6 +102,7 @@ class Coordinator(DataUpdateCoordinator):
             try:
                 if action == "refresh":
                     await self._read()
+                    await self._measure_lan()
                 elif action == "reboot":
                     await self.router.reboot()
                     self.online = False

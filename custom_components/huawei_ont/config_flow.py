@@ -5,7 +5,14 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import DAYS, DOMAIN, INTERVALS
+from .const import (
+    DAYS,
+    DEFAULT_HOST,
+    DEFAULT_PASSWORD,
+    DEFAULT_USERNAME,
+    DOMAIN,
+    INTERVALS,
+)
 from .router import InvalidAuth, Router, RouterError, SessionBusy, Unsupported
 
 
@@ -64,13 +71,18 @@ class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     title=f"Huawei {sample.model}", data=data
                 )
         old = values or (entry.data if entry else {})
+        password_field = (
+            vol.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD)
+            if step == "user" and values is None
+            else vol.Required(CONF_PASSWORD)
+        )
         schema = vol.Schema(
             {
-                vol.Required(CONF_HOST, default=old.get(CONF_HOST, "")): str,
+                vol.Required(CONF_HOST, default=old.get(CONF_HOST, DEFAULT_HOST)): str,
                 vol.Required(
-                    CONF_USERNAME, default=old.get(CONF_USERNAME, "admin")
+                    CONF_USERNAME, default=old.get(CONF_USERNAME, DEFAULT_USERNAME)
                 ): str,
-                vol.Required(CONF_PASSWORD): selector.TextSelector(
+                password_field: selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                 ),
             }

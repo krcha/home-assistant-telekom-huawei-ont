@@ -22,7 +22,7 @@ For a manual installation, copy the release’s `custom_components/huawei_ont` f
 
 ## Connect the router
 
-Use the address you open for the router’s own administration page, for example `http://192.168.100.1`, and the same local account. The form suggests `admin`. Enter the password assigned to your ONT. Use HTTPS if your firmware supports it and Home Assistant trusts its certificate. HTTP sends the login over the local network without encryption.
+The first setup form is prefilled for the Telekom Srbija configuration tested here: **192.168.1.1**, username **admin**, password **`20HWont17.`** (including the final period). Confirm the form or replace these values with those for your router. Use HTTPS if your firmware supports it and Home Assistant trusts its certificate. HTTP sends the login over the local network without encryption.
 
 To change the address or credentials later, open **Devices & services → Telekom Huawei ONT → ⋮ → Reconfigure**. Home Assistant recognizes each router by its serial number.
 
@@ -30,13 +30,13 @@ To change the address or credentials later, open **Devices & services → Teleko
 
 | Feature | What you get |
 | --- | --- |
-| Connectivity | Whether the router’s local administration page responds |
+| Connectivity | Whether the local administration page responds, ICMP packet loss and average response time |
 | Optical link | GPON registration, transmit and receive power (dBm), module temperature, voltage and laser bias current |
 | System and clients | CPU and memory use, online Wi-Fi and wired client counts |
 | Guest Wi-Fi | A switch and editable network name for each existing secondary SSID |
-| Maintenance | Refresh diagnostics on demand or restart the router |
+| Maintenance | Time of the last successful reading, refresh on demand and router restart |
 
-Home Assistant checks reachability every **15 minutes** by default. In **Configure**, choose 10, 15, 30 or 60 minutes. Reachability checks use the public login page. Detailed readings need a short admin session approximately once an hour. Manual refresh and controls also sign in. The integration logs out after each operation, including failed reads. If the router refuses a session, the next scheduled check tries again. After two hours without a successful reading, diagnostics show as unavailable. No bandwidth tests run.
+Home Assistant checks reachability every **15 minutes** by default. In **Configure**, choose 10, 15, 30 or 60 minutes. Reachability checks use the public login page. Three local ICMP probes measure response time and packet loss. If the host cannot send ICMP, the other readings still work. Detailed readings need a short admin session approximately once an hour. Manual refresh and controls also sign in. The integration logs out after each operation, including failed reads. If the router refuses a session, the next scheduled check tries again. After two hours without a successful reading, diagnostics show as unavailable. No bandwidth tests run.
 
 **Guest Wi-Fi** controls only secondary SSIDs already configured on the router. If none exist, create a secondary SSID in the router interface and press **Refresh diagnostics**. Enabling a profile requires WPA2-Personal with AES. The switch reads the result back from the router. The name field accepts up to 32 UTF-8 bytes. Guest isolation depends on the router configuration.
 

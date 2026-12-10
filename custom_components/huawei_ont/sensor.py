@@ -14,6 +14,9 @@ from .entity import RouterEntity
 
 # Optical dBm is an absolute power level. Wi-Fi signal strength is a different quantity.
 SENSORS = {
+    "packet_loss": (PERCENTAGE, None, "mdi:chart-bell-curve"),
+    "round_trip_time": ("ms", SensorDeviceClass.DURATION, "mdi:timer-outline"),
+    "last_detail": (None, SensorDeviceClass.TIMESTAMP, "mdi:clock-check-outline"),
     "cpu": (PERCENTAGE, None, "mdi:cpu-64-bit"),
     "memory": (PERCENTAGE, None, "mdi:memory"),
     "pon": (None, None, "mdi:connection"),
@@ -54,11 +57,15 @@ class RouterSensor(RouterEntity, SensorEntity):
             self._attr_device_class,
             self._attr_icon,
         ) = SENSORS[key]
-        if key != "pon":
+        if key not in {"pon", "last_detail"}:
             self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
     def available(self):
+        if self.key in {"packet_loss", "round_trip_time", "last_detail"}:
+            return (
+                self.coordinator.last_update_success and self.native_value is not None
+            )
         return (
             super().available
             and self.coordinator.fresh
@@ -67,4 +74,8 @@ class RouterSensor(RouterEntity, SensorEntity):
 
     @property
     def native_value(self):
+        if self.key == "last_detail":
+            return self.coordinator.last_detail
+        if self.key in {"packet_loss", "round_trip_time"}:
+            return self.coordinator.ping_values.get(self.key)
         return self.coordinator.sample.values.get(self.key)

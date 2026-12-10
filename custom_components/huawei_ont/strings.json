@@ -104,6 +104,15 @@
       },
       "wired_clients": {
         "name": "Wired clients"
+      },
+      "packet_loss": {
+        "name": "LAN packet loss"
+      },
+      "round_trip_time": {
+        "name": "LAN round-trip time"
+      },
+      "last_detail": {
+        "name": "Last diagnostic reading"
       }
     },
     "binary_sensor": {

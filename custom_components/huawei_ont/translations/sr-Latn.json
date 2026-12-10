@@ -104,6 +104,15 @@
       },
       "wired_clients": {
         "name": "Žični klijenti"
+      },
+      "packet_loss": {
+        "name": "Gubitak paketa na LAN-u"
+      },
+      "round_trip_time": {
+        "name": "Prosečan odziv na LAN-u"
+      },
+      "last_detail": {
+        "name": "Poslednja dijagnostika"
       }
     },
     "binary_sensor": {
