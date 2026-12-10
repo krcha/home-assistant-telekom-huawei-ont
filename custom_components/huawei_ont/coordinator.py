@@ -13,7 +13,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .router import InvalidAuth, Router, RouterError, SessionBusy
+from .router import InvalidAuth, PolicyChanged, Router, RouterError, SessionBusy
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -116,11 +116,18 @@ class Coordinator(DataUpdateCoordinator):
                 elif action == "native_restart":
                     policy = await self.router.set_native_restart(*args)
                     self.sample = replace(self.sample, native_restart=policy)
+                elif action == "native_policy":
+                    policy = await self.router.update_native_restart(*args)
+                    self.sample = replace(self.sample, native_restart=policy)
                 elif action == "guest":
                     guest = await self.router.change_guest(*args, **kwargs)
                     self.sample = replace(
                         self.sample, guests={**self.sample.guests, guest.slot: guest}
                     )
+            except PolicyChanged as exc:
+                self.sample = replace(self.sample, native_restart=exc.current)
+                self.async_set_updated_data(self.sample)
+                raise HomeAssistantError(str(exc)) from exc
             except RouterError as exc:
                 raise HomeAssistantError(str(exc)) from exc
             self.async_set_updated_data(self.sample)

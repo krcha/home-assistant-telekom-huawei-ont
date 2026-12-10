@@ -31,7 +31,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(url, str(Path(__file__).with_name("restart-card.js")), False)]
     )
-    add_extra_js_url(hass, url + "?v=1.3.0")
+    add_extra_js_url(hass, url + "?v=1.4.0")
     return True
 
 

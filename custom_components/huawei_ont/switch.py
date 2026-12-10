@@ -57,6 +57,11 @@ class RestartSchedule(RouterEntity, SwitchEntity):
         return {
             "periods": periods_for(entry.options),
             "config_entry_id": entry.entry_id,
+            "router_policy": self.coordinator.sample.native_restart.form_values()
+            if self.coordinator.sample.native_restart
+            and self.coordinator.online
+            and self.coordinator.fresh
+            else None,
         }
 
     async def async_turn_on(self, **kwargs):

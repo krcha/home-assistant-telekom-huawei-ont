@@ -48,10 +48,34 @@
     "step": {
       "init": {
         "title": "Router settings",
+        "menu_options": {
+          "weekly": "On selected weekdays",
+          "router": "After days of uptime",
+          "monitor": "LAN checks"
+        }
+      },
+      "weekly": {
+        "title": "On selected weekdays",
+        "description": "Home Assistant runs this schedule in its local time zone.",
         "data": {
-          "interval": "LAN check interval (minutes)",
           "restart_enabled": "Enable scheduled restart",
           "periods": "Weekly restart times"
+        }
+      },
+      "monitor": {
+        "title": "LAN checks",
+        "data": {
+          "interval": "LAN check interval (minutes)"
+        }
+      },
+      "router": {
+        "title": "After days of uptime",
+        "description": "The router waits for low traffic between the two times. It can restart while Home Assistant is offline.",
+        "data": {
+          "enabled": "Enable router-managed restart",
+          "days": "Minimum uptime (days)",
+          "start": "Earliest restart time",
+          "end": "Latest restart time"
         }
       }
     },
@@ -59,10 +83,14 @@
       "select_days": "Select at least one day.",
       "invalid_time": "Enter a time in hours and minutes.",
       "invalid_schedule": "Check the restart times.",
-      "empty_schedule": "Add a time before enabling the schedule."
+      "empty_schedule": "Add a time before enabling the schedule.",
+      "invalid_days": "Enter a whole number from 1 to 365.",
+      "invalid_window": "The end must follow the start on the same day.",
+      "router_save_failed": "The router did not confirm the change. Check the connection and retry."
     },
     "abort": {
-      "schedule_changed": "Settings changed in another session. Reopen the form."
+      "schedule_changed": "Settings changed in another session. Reopen the form.",
+      "router_unavailable": "Router settings unavailable. Refresh diagnostics and reopen the form."
     }
   },
   "selector": {
@@ -163,15 +191,15 @@
     },
     "number": {
       "native_restart_days": {
-        "name": "Running days before restart"
+        "name": "Minimum uptime before restart"
       }
     },
     "time": {
       "native_restart_start": {
-        "name": "Restart window start"
+        "name": "Earliest automatic restart time"
       },
       "native_restart_end": {
-        "name": "Restart window end"
+        "name": "Latest automatic restart time"
       }
     }
   }

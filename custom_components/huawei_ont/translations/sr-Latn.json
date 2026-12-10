@@ -48,10 +48,34 @@
     "step": {
       "init": {
         "title": "Podešavanja rutera",
+        "menu_options": {
+          "weekly": "Po danima u nedelji",
+          "router": "Posle više dana rada",
+          "monitor": "Provere dostupnosti"
+        }
+      },
+      "weekly": {
+        "title": "Po danima u nedelji",
+        "description": "Home Assistant pokreće ovaj raspored u svojoj vremenskoj zoni.",
         "data": {
-          "interval": "Provera dostupnosti (minuti)",
           "restart_enabled": "Uključi zakazani restart",
           "periods": "Nedeljni termini za restart"
+        }
+      },
+      "monitor": {
+        "title": "Provere dostupnosti",
+        "data": {
+          "interval": "Provera dostupnosti (minuti)"
+        }
+      },
+      "router": {
+        "title": "Posle više dana rada",
+        "description": "Ruter čeka slab saobraćaj u izabranom periodu. Može da se restartuje i kada je Home Assistant ugašen.",
+        "data": {
+          "enabled": "Uključi restart na ruteru",
+          "days": "Najmanje dana rada",
+          "start": "Najranije u",
+          "end": "Najkasnije u"
         }
       }
     },
@@ -59,10 +83,14 @@
       "select_days": "Izaberi bar jedan dan.",
       "invalid_time": "Unesi sate i minute.",
       "invalid_schedule": "Proveri termine restarta.",
-      "empty_schedule": "Dodaj termin pre uključivanja rasporeda."
+      "empty_schedule": "Dodaj termin pre uključivanja rasporeda.",
+      "invalid_days": "Unesi ceo broj od 1 do 365.",
+      "invalid_window": "Kraj mora biti posle početka, istog dana.",
+      "router_save_failed": "Ruter nije potvrdio izmenu. Proveri vezu i pokušaj ponovo."
     },
     "abort": {
-      "schedule_changed": "Podešavanja su izmenjena u drugoj sesiji. Otvori obrazac ponovo."
+      "schedule_changed": "Podešavanja su izmenjena u drugoj sesiji. Otvori obrazac ponovo.",
+      "router_unavailable": "Podešavanja rutera nisu dostupna. Očitaj dijagnostiku i ponovo otvori obrazac."
     }
   },
   "selector": {
@@ -163,15 +191,15 @@
     },
     "number": {
       "native_restart_days": {
-        "name": "Broj dana rada pre restarta"
+        "name": "Najkraće vreme rada pre restarta"
       }
     },
     "time": {
       "native_restart_start": {
-        "name": "Početak perioda za restart"
+        "name": "Najranije vreme za restart"
       },
       "native_restart_end": {
-        "name": "Kraj perioda za restart"
+        "name": "Najkasnije vreme za restart"
       }
     }
   }

@@ -157,6 +157,14 @@ class NativeRestart:
     quiet_minutes: int
     traffic_kbps: int
 
+    def form_values(self):
+        return {
+            "enabled": self.enabled,
+            "days": self.days,
+            "start": f"{self.start // 60:02}:{self.start % 60:02}",
+            "end": f"{self.end // 60:02}:{self.end % 60:02}",
+        }
+
     def validate(self):
         if not (1 <= self.days <= 365 and 0 <= self.start < self.end < 1440):
             raise RouterError(
@@ -164,6 +172,14 @@ class NativeRestart:
             )
         if not (1 <= self.quiet_minutes <= 60 and 1 <= self.traffic_kbps <= 5000):
             raise RouterError("Unexpected router traffic settings.")
+
+
+class PolicyChanged(RouterError):
+    """The router's settings changed while the editor was open."""
+
+    def __init__(self, current):
+        super().__init__("Router restart settings changed. Reopen the editor.")
+        self.current = current
 
 
 def native_restart(page):
@@ -445,14 +461,18 @@ class Router:
             raise RouterError("The router did not confirm the Wi-Fi radio change.")
 
     async def set_native_restart(self, field, value):
+        return await self.update_native_restart({field: value})
+
+    async def update_native_restart(self, changes, expected=None):
         fields = {
             "enabled": "Enable",
             "days": "RunningDays",
             "start": "RebootStartTime",
             "end": "RebootEndTime",
         }
-        if field not in fields or type(value) is not (
-            bool if field == "enabled" else int
+        if not changes or any(
+            key not in fields or type(v) is not (bool if key == "enabled" else int)
+            for key, v in changes.items()
         ):
             raise RouterError("Invalid router restart setting.")
         async with self._logged_in() as (session, _):
@@ -463,18 +483,24 @@ class Router:
                 raise Unsupported(
                     "The router does not expose automatic restart settings."
                 )
-            desired = replace(current, **{field: value})
+            if expected is not None and current.form_values() != expected:
+                raise PolicyChanged(current)
+            desired = replace(current, **changes)
             desired.validate()
             if desired == current:
                 return current
-            # Update only the field the user edited, preserving traffic limits and other settings.
+            # The firmware validates the complete window in a single form submission.
             await self._request(
                 session,
                 "POST",
                 "/html/ssmp/reboot/set.cgi",
                 params={"x": AUTO_ROOT, "RequestFile": AUTO_REBOOT.lstrip("/")},
                 data={
-                    "x." + fields[field]: str(int(value)),
+                    **{
+                        "x." + fields[k]: str(int(v))
+                        for k, v in changes.items()
+                        if getattr(current, k) != v
+                    },
                     "x.X_HW_Token": csrf(page),
                 },
                 headers={"Referer": self.address + AUTO_REBOOT},
@@ -484,7 +510,7 @@ class Router:
                 result = native_restart(
                     await self._request(session, "GET", AUTO_REBOOT)
                 )
-                if result and getattr(result, field) == value:
+                if result and all(getattr(result, k) == v for k, v in changes.items()):
                     return result
             raise RouterError(
                 "The router did not confirm the automatic restart setting."

@@ -11,6 +11,7 @@ from custom_components.huawei_ont.router import (
     DEVICE,
     MAINTENANCE,
     OPTICS,
+    PolicyChanged,
     RADIO_LIST,
     RADIO_ROOT,
     WIFI,
@@ -145,7 +146,7 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(request.query["x"], AUTO_ROOT)
             data = dict(await request.post())
             self.assertEqual(data.pop("x.X_HW_Token"), "example_token")
-            self.assertEqual(len(data), 1)
+            self.assertTrue(data)
             for key, value in data.items():
                 self.assertIn(key[2:], self.native)
                 self.native[key[2:]] = int(value)
@@ -290,6 +291,27 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.native["TrafficKeepTime"], 30)
         self.assertEqual(self.native["TrafficLimit"], 1000)
         self.assertEqual(self.logins, self.logouts)
+
+    async def test_whole_window_moves_in_one_write(self):
+        old = (await self.router.snapshot()).native_restart
+        changes = {"enabled": False, "days": 18, "start": 600, "end": 660}
+        saved = await self.router.update_native_restart(changes, old.form_values())
+        self.assertEqual(
+            saved.form_values(),
+            {"enabled": False, "days": 18, "start": "10:00", "end": "11:00"},
+        )
+        self.assertEqual(
+            (saved.quiet_minutes, saved.traffic_kbps),
+            (old.quiet_minutes, old.traffic_kbps),
+        )
+        with self.assertRaises(PolicyChanged):
+            await self.router.update_native_restart({"days": 9}, old.form_values())
+        with self.assertRaises(RouterError):
+            await self.router.update_native_restart(
+                {"start": 720, "end": 710}, saved.form_values()
+            )
+        self.assertEqual(self.writes, 1)
+        self.assertFalse(self.restarted)
 
     async def test_restart_form(self):
         await self.router.reboot()

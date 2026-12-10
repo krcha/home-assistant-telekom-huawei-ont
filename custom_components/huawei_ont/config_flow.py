@@ -3,6 +3,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from .const import (
@@ -13,8 +14,15 @@ from .const import (
     DOMAIN,
     INTERVALS,
 )
-from .schedule import normalize_periods, periods_for
-from .router import InvalidAuth, Router, RouterError, SessionBusy, Unsupported
+from .schedule import CLOCK, normalize_periods, periods_for
+from .router import (
+    InvalidAuth,
+    PolicyChanged,
+    Router,
+    RouterError,
+    SessionBusy,
+    Unsupported,
+)
 
 
 class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -98,6 +106,98 @@ class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class RouterOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(
+            step_id="init", menu_options=["weekly", "router", "monitor"]
+        )
+
+    async def async_step_monitor(self, user_input=None):
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(
+                data={**options, "interval": user_input["interval"]}
+            )
+        return self.async_show_form(
+            step_id="monitor",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "interval", default=options.get("interval", "15")
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=list(INTERVALS))
+                    )
+                }
+            ),
+        )
+
+    async def async_step_router(self, user_input=None):
+        entry = self.config_entry
+        coordinator = getattr(entry, "runtime_data", None)
+        if (
+            coordinator is None
+            or not coordinator.online
+            or not coordinator.fresh
+            or not coordinator.sample.native_restart
+        ):
+            return self.async_abort(reason="router_unavailable")
+        if user_input is None:
+            self._router_baseline = coordinator.sample.native_restart.form_values()
+        current = user_input or self._router_baseline
+        errors = {}
+        if user_input is not None:
+            start, end = current["start"], current["end"]
+            days = current["days"]
+            if not float(days).is_integer() or not 1 <= days <= 365:
+                errors["days"] = "invalid_days"
+            elif (
+                not all(isinstance(t, str) and CLOCK.fullmatch(t) for t in (start, end))
+                or start[:5] >= end[:5]
+            ):
+                errors["end"] = "invalid_window"
+            else:
+
+                def minutes(t):
+                    return int(t[:2]) * 60 + int(t[3:5])
+
+                changes = dict(
+                    enabled=current["enabled"],
+                    days=int(days),
+                    start=minutes(start),
+                    end=minutes(end),
+                )
+                try:
+                    await coordinator.action(
+                        "native_policy", changes, self._router_baseline
+                    )
+                except HomeAssistantError as exc:
+                    if isinstance(exc.__cause__, PolicyChanged):
+                        return self.async_abort(reason="schedule_changed")
+                    errors["base"] = "router_save_failed"
+                else:
+                    return self.async_create_entry(data=dict(entry.options))
+        return self.async_show_form(
+            step_id="router",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required("enabled", default=current["enabled"]): bool,
+                    vol.Required(
+                        "days", default=current["days"]
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=1, max=365, step=1, mode=selector.NumberSelectorMode.BOX
+                        )
+                    ),
+                    vol.Required(
+                        "start", default=current["start"]
+                    ): selector.TimeSelector(),
+                    vol.Required(
+                        "end", default=current["end"]
+                    ): selector.TimeSelector(),
+                }
+            ),
+        )
+
+    async def async_step_weekly(self, user_input=None):
         entry = self.config_entry
         if user_input is None:
             self._baseline = dict(entry.options)
@@ -115,22 +215,17 @@ class RouterOptions(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(
                     data={
-                        "interval": user_input["interval"],
+                        **options,
                         "restart_enabled": user_input["restart_enabled"],
                         "periods": periods,
                     }
                 )
         current = user_input or options
         return self.async_show_form(
-            step_id="init",
+            step_id="weekly",
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        "interval", default=current.get("interval", "15")
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(options=list(INTERVALS))
-                    ),
                     vol.Required(
                         "restart_enabled", default=current.get("restart_enabled", False)
                     ): bool,

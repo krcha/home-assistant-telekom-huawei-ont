@@ -1,177 +1,515 @@
-/* Weekly router restart editor. All changes go through the HA options flow. */
+/* Both editors use the same Home Assistant options forms as the integration page. */
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SR = {
-  title: "Nedeljni raspored iz HA", on: "Uključen", off: "Isključen", edit: "Izmeni raspored",
-  enable: "Automatski restart", add: "Dodaj termin", remove: "Ukloni termin",
-  save: "Sačuvaj", cancel: "Otkaži", empty: "Nema zakazanih termina.",
-  days: ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"], time: "Vreme",
-  full: ["Ponedeljak", "Utorak", "Sreda", "Četvrtak", "Petak", "Subota", "Nedelja"],
-  invalid: "Za svaki termin izaberi vreme i bar jedan dan.", first: "Dodaj termin pre uključivanja.",
-  stale: "Raspored je promenjen u drugoj sesiji. Otkaži izmene i ponovo ga otvori.",
-  failed: "Čuvanje nije uspelo. Pokušaj ponovo.", saved: "Raspored je sačuvan.",
-  missing: "Raspored rutera nije dostupan.", saving: "Čuvanje…",
+  title: "Automatski restart",
+  weekly: "Po danima u nedelji",
+  router: "Posle više dana rada",
+  weeklyHint: "Home Assistant pokreće restart u izabrano vreme.",
+  routerHint:
+    "Ruter bira trenutak sa slabim saobraćajem i kad je Home Assistant ugašen.",
+  on: "Uključeno",
+  off: "Isključeno",
+  unavailable: "Nedostupno",
+  edit: "Izmeni",
+  editWeekly: "Izmeni nedeljni raspored",
+  editRouter: "Izmeni pravilo rutera",
+  enableWeekly: "Uključi nedeljni raspored",
+  enableRouter: "Uključi restart na ruteru",
+  interval: "Posle koliko dana rada?",
+  custom: "Drugi broj dana",
+  daysInput: "Broj dana (1–365)",
+  window: "Kada je restart dozvoljen?",
+  from: "Od",
+  to: "Do",
+  routerTime: "Lokalno vreme rutera",
+  days: ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"],
+  full: [
+    "Ponedeljak",
+    "Utorak",
+    "Sreda",
+    "Četvrtak",
+    "Petak",
+    "Subota",
+    "Nedelja",
+  ],
+  after: (n) => "Posle " + n + " dana rada",
+  dayCount: (n) => n + (n === 1 ? " dan" : " dana"),
+  time: "Vreme",
+  add: "Dodaj termin",
+  remove: "Ukloni termin",
+  empty: "Nema sačuvanih termina.",
+  save: "Sačuvaj",
+  cancel: "Otkaži",
+  saving: "Čuvanje…",
+  saved: "Izmene su sačuvane.",
+  noDays: "Za svaki termin izaberi vreme i bar jedan dan.",
+  emptyOn: "Dodaj termin pre uključivanja.",
+  badDays: "Unesi ceo broj od 1 do 365.",
+  badWindow: "Kraj mora biti posle početka, istog dana.",
+  changed: "Podešavanja su promenjena. Zatvori editor i ponovo ga otvori.",
+  failed: "Izmene nisu potvrđene. Proveri vezu sa ruterom i pokušaj ponovo.",
+  missing: "Podešavanja rutera trenutno nisu dostupna.",
+  both: "Oba rasporeda su uključena i mogu zasebno da pokrenu restart.",
 };
 const EN = {
-  title: "Weekly restart from HA", on: "On", off: "Off", edit: "Edit schedule",
-  enable: "Automatic restart", add: "Add time", remove: "Remove time",
-  save: "Save", cancel: "Cancel", empty: "No scheduled times.",
-  days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], time: "Time",
-  full: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-  invalid: "Choose a time and at least one day for each entry.", first: "Add a time before enabling.",
-  stale: "Another session changed the schedule. Cancel and reopen it.",
-  failed: "Could not save. Please try again.", saved: "Schedule saved.",
-  missing: "Router schedule unavailable.", saving: "Saving…",
+  title: "Automatic restart",
+  weekly: "On selected weekdays",
+  router: "After days of uptime",
+  weeklyHint: "Home Assistant restarts the router at the selected time.",
+  routerHint:
+    "The router waits for low traffic and can restart while Home Assistant is offline.",
+  on: "Enabled",
+  off: "Off",
+  unavailable: "Unavailable",
+  edit: "Edit",
+  editWeekly: "Edit weekly schedule",
+  editRouter: "Edit router rule",
+  enableWeekly: "Enable weekly schedule",
+  enableRouter: "Enable router-managed restart",
+  interval: "How long should the router run?",
+  custom: "Custom interval",
+  daysInput: "Days (1–365)",
+  window: "When may the router restart?",
+  from: "From",
+  to: "Until",
+  routerTime: "Router local time",
+  days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  full: [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ],
+  after: (n) => "After " + n + (n === 1 ? " day of uptime" : " days of uptime"),
+  dayCount: (n) => n + (n === 1 ? " day" : " days"),
+  time: "Time",
+  add: "Add time",
+  remove: "Remove time",
+  empty: "No saved times.",
+  save: "Save",
+  cancel: "Cancel",
+  saving: "Saving…",
+  saved: "Changes saved.",
+  noDays: "Choose a time and at least one weekday for each entry.",
+  emptyOn: "Add a time before enabling.",
+  badDays: "Enter a whole number from 1 to 365.",
+  badWindow: "The end must follow the start on the same day.",
+  changed: "The settings have changed. Close and reopen the editor.",
+  failed: "Changes could not be confirmed. Check the connection and try again.",
+  missing: "Router settings are currently unavailable.",
+  both: "Both schedules are enabled and can restart the router independently.",
 };
 const styles = `
-  :host{display:block}ha-card{padding:16px;color:var(--primary-text-color)}
-  h2{font:var(--ha-font-size-l,18px)/1.3 var(--ha-font-family-body,sans-serif);font-weight:600;margin:0}
-  header,.line,footer,.edit-time,.master{display:flex;align-items:center;gap:12px}
-  header,.edit-time{justify-content:space-between}
-  header{margin-bottom:12px}.head{display:flex;align-items:center;gap:9px}
-  .state,.muted,.zone{color:var(--secondary-text-color);font-size:.85rem}
-  .line{padding:5px 0;flex-wrap:wrap}.line strong{font-size:1.12rem;font-variant-numeric:tabular-nums}
-  .zone{margin:7px 0}.master{min-height:42px}.master input{width:20px;height:20px;accent-color:var(--primary-color)}
-  fieldset{padding:12px 0;border:0;border-top:1px solid var(--divider-color);min-width:0;margin:4px 0 8px}
-  .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:9px}
-  button,input{font:inherit}button{cursor:pointer;border:0;background:transparent;color:var(--primary-color);min-height:40px;border-radius:9px;padding:4px 10px}
-  button:focus-visible,input:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
-  .day{padding:2px 0;font-size:.8rem;color:var(--secondary-text-color);background:var(--secondary-background-color)}
-  .day[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,white);font-weight:700}
-  input[type=time]{padding:5px 7px;border:1px solid var(--divider-color);border-radius:7px;min-height:30px;color:var(--primary-text-color);background:var(--card-background-color);color-scheme:inherit}
-  .edit-time label{display:flex;gap:10px;align-items:center}
-  footer{flex-wrap:wrap;justify-content:flex-end;margin-top:7px}button.primary{background:var(--primary-color);color:var(--text-primary-color,white)}
-  .edit{padding-inline:0;font-weight:600}.icon{width:40px;padding:0;color:var(--secondary-text-color)}.status:not(:empty){padding-top:8px}.status{font-size:.9rem}
+  :host{display:block} *{box-sizing:border-box} ha-card{display:block;padding:16px;color:var(--primary-text-color)}
+  h2,h3,p,fieldset{margin:0} h2{font-size:1.15rem;line-height:1.4;font-weight:600}
+  h3,legend{font-size:1rem;font-weight:600} section{padding:14px 0 0} section+section{border-top:1px solid var(--divider-color);margin-top:12px}
+  .row,.actions,.head,.days,.clock,.slot-head{display:flex;align-items:center;gap:8px}
+  .row,.slot-head{justify-content:space-between}.head{flex-wrap:wrap;gap:4px 10px}.state,.hint,small{color:var(--secondary-text-color);font-size:.85rem;line-height:1.45}
+  .state.active{color:var(--primary-text-color);font-weight:600}.summary{font-variant-numeric:tabular-nums;line-height:1.5;margin-top:3px}
+  .hint{margin-top:4px}.notice{margin-top:12px}.status:empty{display:none}.status{margin-top:10px}.error{color:var(--error-color)}
+  form{margin-top:12px} fieldset{border:0;padding:0;min-width:0} fieldset:disabled{opacity:.7}
+  .group,.slot{margin-top:12px} legend{padding:0}.clock{flex-wrap:wrap;gap:12px}.clock label{flex:1 1 90px;min-width:0}
+  label.field{display:grid;gap:4px}.check{display:flex;align-items:center;gap:8px;min-height:44px}
+  input,select,button{font:inherit}input:not([type=checkbox]),select{width:100%;min-width:0;padding:8px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:inherit;min-height:42px}
+  input[type=checkbox]{width:20px;height:20px;accent-color:var(--primary-color)}button{cursor:pointer;color:var(--primary-color);background:transparent;border:0;border-radius:8px;min-height:42px;padding:5px 10px}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+  .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}.day{padding:2px 0;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:.8rem}
+  .day[aria-pressed=true],.primary{background:var(--primary-color);color:var(--text-primary-color,white);font-weight:600}
+  .actions{justify-content:flex-end;flex-wrap:wrap;margin-top:12px}.slot+.slot{border-top:1px solid var(--divider-color);padding-top:10px}.slot-head label{max-width:12em}
+  .edit,.remove{flex:none}.edit[aria-expanded=true]{display:none}
 `;
-function schedule(enabled, periods) {
-  return {enabled, periods: periods.map(p => ({
-    days: DAYS.filter(day => p.days.includes(day)), time: p.time.slice(0, 5),
-  }))};
+function element(tag, text, css) {
+  const out = document.createElement(tag);
+  if (text !== undefined) out.textContent = text;
+  if (css) out.className = css;
+  return out;
 }
+function button(text, handler, css) {
+  const b = element("button", text, css);
+  b.type = "button";
+  b.addEventListener("click", handler);
+  return b;
+}
+function weekly(enabled, periods) {
+  return {
+    enabled,
+    periods: periods.map((p) => ({
+      days: DAYS.filter((d) => p.days.includes(d)),
+      time: p.time.slice(0, 5),
+    })),
+  };
+}
+function native(p) {
+  return {
+    enabled: p.enabled,
+    days: Number(p.days),
+    start: p.start.slice(0, 5),
+    end: p.end.slice(0, 5),
+  };
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 class HuaweiRestartCard extends HTMLElement {
   constructor() {
     super();
-    this.attachShadow({mode:"open"});
-    this.shadowRoot.addEventListener("click", e => this.clicked(e));
-    this.shadowRoot.addEventListener("input", e => {
-      if (!this.draft) return;
-      if (e.target.type === "time") this.draft.periods[Number(e.target.dataset.index)].time = e.target.value;
-      if (e.target.type === "checkbox") this.draft.enabled = e.target.checked;
-    });
+    this.attachShadow({ mode: "open" });
   }
   setConfig(config) {
-    if (!config.entity) throw new Error("Set entity to the router restart schedule switch.");
+    if (!config.entity)
+      throw new Error("Choose the router's Restart schedule switch.");
     this.config = config;
-    this.draft = undefined;
-    this.signature = undefined;
-    this.render();
+    this.editing = null;
+    this.signature = null;
+    if (this._hass) this.hass = this._hass;
   }
   set hass(hass) {
     this._hass = hass;
-    const state = hass.states[this.config?.entity];
-    const signature = JSON.stringify([state?.state, state?.attributes.periods, hass.language, hass.config.time_zone]);
-    if (signature === this.signature) return;
-    this.signature = signature;
-    this.current = state && Array.isArray(state.attributes.periods)
-      ? schedule(state.state === "on", state.attributes.periods) : undefined;
-    if (!this.draft) this.render();
+    const s = hass.states[this.config?.entity];
+    const sig = JSON.stringify([
+      s?.state,
+      s?.attributes.periods,
+      s?.attributes.router_policy,
+      hass.language,
+      hass.config.time_zone,
+    ]);
+    if (sig === this.signature) return;
+    this.signature = sig;
+    this.current = {
+      weekly:
+        s &&
+        ["on", "off"].includes(s.state) &&
+        Array.isArray(s.attributes.periods)
+          ? weekly(s.state === "on", s.attributes.periods)
+          : null,
+      router: s?.attributes.router_policy
+        ? native(s.attributes.router_policy)
+        : null,
+    };
+    if (!this.editing) this.render();
   }
-  get words() {
-    return /^(sr|hr|bs)/i.test(this.config?.language || this._hass?.language || "") ? SR : EN;
+  get t() {
+    return /^(sr|hr|bs)/i.test(this.config?.language || this._hass.language)
+      ? SR
+      : EN;
   }
-  getCardSize() { return 3; }
-  render() {
-    const t = this.words, root = this.shadowRoot;
-    if (!this.current) {
-      root.innerHTML = '<style>'+styles+'</style><ha-card>'+t.missing+'</ha-card>';
-      return;
-    }
-    const data = this.draft || this.current;
-    let body;
-    if (this.draft) {
-      body = '<label class="master"><input type="checkbox" '+(data.enabled?'checked':'')+'>'+t.enable+'</label>';
-      data.periods.forEach((p,i) => {
-        body += '<fieldset><div class="edit-time"><label>'+t.time+'<input type="time" data-index="'+i+'"></label>'+
-          '<button class="icon" data-action="remove" data-index="'+i+'" aria-label="'+t.remove+'" title="'+t.remove+'"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div><div class="days">';
-        DAYS.forEach((day,j) => {
-          body += '<button class="day" data-action="day" data-day="'+day+'" data-index="'+i+'" aria-label="'+t.full[j]+'" aria-pressed="'+p.days.includes(day)+'">'+t.days[j]+'</button>';
-        });
-        body += '</div></fieldset>';
-      });
-      body += '<button class="edit" data-action="add">+ '+t.add+'</button>'+
-        '<footer><button data-action="cancel">'+t.cancel+'</button><button class="primary" data-action="save">'+(this.busy?t.saving:t.save)+'</button></footer>';
-    } else {
-      body = data.periods.map(p => '<div class="line"><strong></strong><span>'+
-        p.days.map(day=>t.days[DAYS.indexOf(day)]).join(' · ')+'</span></div>').join('') || '<div class="muted">'+t.empty+'</div>';
-      body += '<button class="edit" data-action="edit">'+t.edit+'</button>';
-    }
-    root.innerHTML = '<style>'+styles+'</style><ha-card><header><div class="head"><ha-icon icon="mdi:calendar-clock"></ha-icon><h2>'+t.title+
-      '</h2></div><span class="state">'+(data.enabled?t.on:t.off)+'</span></header><div class="zone"></div>'+body+'<div class="status" role="status"></div></ha-card>';
-    root.querySelector(".zone").textContent = this._hass.config.time_zone;
-    root.querySelectorAll('input[type=time]').forEach((el,i)=>{el.value=data.periods[i].time;});
-    root.querySelectorAll('.line strong').forEach((el,i)=>{el.textContent=data.periods[i].time;});
-    root.querySelector(".status").textContent = this.message || "";
-    if (this.busy) root.querySelectorAll("input,button").forEach(el => {el.disabled = true;});
+  getCardSize() {
+    return this.editing ? 7 : 4;
   }
-  clicked(event) {
-    const button = event.target.closest("button");
-    if (!button || this.busy) return;
-    const i = Number(button.dataset.index), action = button.dataset.action;
-    if (action === "edit") {
-      this.draft = schedule(this.current.enabled, this.current.periods);
-      this.baseline = JSON.stringify(this.draft);
-    } else if (action === "cancel") {
-      this.draft = undefined;
-    } else if (action === "add") {
-      this.draft.periods.push({days:[], time:"04:00"});
-    } else if (action === "remove") {
-      this.draft.periods.splice(i,1);
-    } else if (action === "day") {
-      const p = this.draft.periods[i], day = button.dataset.day;
-      p.days = DAYS.filter(d => d === day ? !p.days.includes(d) : p.days.includes(d));
-      button.setAttribute("aria-pressed", String(p.days.includes(day)));
-      return;
-    } else if (action === "save") {
-      void this.save();
-      return;
-    }
-    this.message = "";
+  begin(mode) {
+    this.editing = mode;
+    this.baseline = structuredClone(this.current[mode]);
+    this.draft = structuredClone(this.baseline);
+    this.feedback = "";
     this.render();
+    this.shadowRoot.querySelector(".check input").focus();
+  }
+  finish(text = "") {
+    const mode = this.editing;
+    this.editing = null;
+    this.feedback = text;
+    this.render();
+    this.shadowRoot.querySelector(".edit." + mode)?.focus();
+  }
+  render() {
+    const t = this.t,
+      card = element("ha-card");
+    card.append(element("h2", t.title));
+    for (const mode of ["weekly", "router"]) {
+      const data = this.current[mode],
+        section = element("section"),
+        row = element("div", undefined, "row");
+      const head = element("div", undefined, "head");
+      head.append(
+        element("h3", t[mode]),
+        element(
+          "span",
+          data ? (data.enabled ? t.on : t.off) : t.unavailable,
+          "state" + (data?.enabled ? " active" : ""),
+        ),
+      );
+      row.append(head);
+      const edit = button(t.edit, () => this.begin(mode), "edit " + mode);
+      edit.setAttribute(
+        "aria-label",
+        mode === "weekly" ? t.editWeekly : t.editRouter,
+      );
+      edit.setAttribute("aria-expanded", String(this.editing === mode));
+      edit.disabled = !data || !!this.editing;
+      row.append(edit);
+      section.append(row);
+      if (data && this.editing === mode) section.append(this.form(mode));
+      else if (data) {
+        if (mode === "router")
+          section.append(
+            element(
+              "p",
+              t.after(data.days) + " · " + data.start + "–" + data.end,
+              "summary",
+            ),
+          );
+        else if (!data.periods.length)
+          section.append(element("p", t.empty, "summary"));
+        else
+          for (const p of data.periods)
+            section.append(
+              element(
+                "p",
+                p.days.map((d) => t.days[DAYS.indexOf(d)]).join(" · ") +
+                  "   " +
+                  p.time,
+                "summary",
+              ),
+            );
+        section.append(
+          element("p", mode === "router" ? t.routerHint : t.weeklyHint, "hint"),
+        );
+      }
+      card.append(section);
+    }
+    if (this.current.weekly?.enabled && this.current.router?.enabled)
+      card.append(element("p", t.both, "notice"));
+    const status = element("p", this.feedback || "", "status");
+    status.setAttribute("role", "status");
+    card.append(status);
+    this.shadowRoot.replaceChildren(element("style", styles), card);
+  }
+  form(mode) {
+    const t = this.t,
+      d = this.draft,
+      form = element("form"),
+      fields = element("fieldset");
+    form.noValidate = true;
+    fields.disabled = !!this.busy;
+    const toggle = element("input");
+    toggle.type = "checkbox";
+    toggle.checked = d.enabled;
+    toggle.onchange = () => {
+      d.enabled = toggle.checked;
+    };
+    const master = element("label", undefined, "check");
+    master.append(toggle, mode === "weekly" ? t.enableWeekly : t.enableRouter);
+    fields.append(master);
+    if (mode === "router") this.routerFields(fields);
+    else this.weeklyFields(fields);
+    const message = element("p", this.error || "", "status error");
+    message.setAttribute("role", "alert");
+    fields.append(message);
+    const actions = element("div", undefined, "actions"),
+      save = element("button", this.busy ? t.saving : t.save, "primary");
+    save.type = "submit";
+    actions.append(
+      button(t.cancel, () => {
+        this.error = "";
+        this.finish();
+      }),
+      save,
+    );
+    fields.append(actions);
+    form.append(fields);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      void this.save();
+    };
+    return form;
+  }
+  input(parent, label, type, value, update) {
+    const wrap = element("label", undefined, "field"),
+      input = element("input");
+    input.type = type;
+    input.value = value;
+    input.oninput = () => {
+      update(input.value);
+      input.removeAttribute("aria-invalid");
+    };
+    wrap.append(label, input);
+    parent.append(wrap);
+    return input;
+  }
+  routerFields(parent) {
+    const t = this.t,
+      d = this.draft;
+    const presets = [7, 15, 30],
+      select = element("select"),
+      label = element("label", undefined, "field group");
+    for (const n of presets) select.add(new Option(t.dayCount(n), String(n)));
+    select.add(new Option(t.custom, "custom"));
+    select.value = presets.includes(d.days) ? String(d.days) : "custom";
+    label.append(t.interval, select);
+    parent.append(label);
+    const custom = element("div", undefined, "group");
+    const count = this.input(
+      custom,
+      t.daysInput,
+      "number",
+      String(d.days),
+      (v) => {
+        d.days = v === "" ? null : Number(v);
+      },
+    );
+    count.min = "1";
+    count.max = "365";
+    count.step = "1";
+    custom.hidden = select.value !== "custom";
+    parent.append(custom);
+    select.onchange = () => {
+      custom.hidden = select.value !== "custom";
+      if (custom.hidden) {
+        d.days = Number(select.value);
+        count.value = select.value;
+      } else {
+        count.focus();
+        count.select();
+      }
+    };
+    const window = element("fieldset", undefined, "group"),
+      clocks = element("div", undefined, "clock");
+    window.append(element("legend", t.window));
+    this.input(clocks, t.from, "time", d.start, (v) => {
+      d.start = v;
+    });
+    this.input(clocks, t.to, "time", d.end, (v) => {
+      d.end = v;
+    });
+    window.append(clocks, element("small", t.routerTime));
+    parent.append(window, element("p", t.routerHint, "hint"));
+  }
+  weeklyFields(parent) {
+    const t = this.t,
+      d = this.draft;
+    parent.append(element("small", this._hass.config.time_zone));
+    const slots = element("div");
+    parent.append(slots);
+    const draw = () => {
+      slots.replaceChildren();
+      for (const [i, p] of d.periods.entries()) {
+        const slot = element("fieldset", undefined, "slot"),
+          head = element("div", undefined, "slot-head");
+        this.input(head, t.time, "time", p.time, (v) => {
+          p.time = v;
+        });
+        head.append(
+          button(
+            t.remove,
+            () => {
+              d.periods.splice(i, 1);
+              draw();
+              parent.querySelector(".add").focus();
+            },
+            "remove",
+          ),
+        );
+        const days = element("div", undefined, "days");
+        for (const [j, day] of DAYS.entries()) {
+          const b = button(
+            t.days[j],
+            () => {
+              p.days = DAYS.filter((n) =>
+                n === day ? !p.days.includes(n) : p.days.includes(n),
+              );
+              b.setAttribute("aria-pressed", String(p.days.includes(day)));
+            },
+            "day",
+          );
+          b.setAttribute("aria-label", t.full[j]);
+          b.setAttribute("aria-pressed", String(p.days.includes(day)));
+          days.append(b);
+        }
+        slot.append(head, days);
+        slots.append(slot);
+      }
+    };
+    draw();
+    parent.append(
+      button(
+        "+ " + t.add,
+        () => {
+          d.periods.push({ days: [], time: "04:00" });
+          draw();
+          slots.lastElementChild.querySelector("input").focus();
+        },
+        "add",
+      ),
+    );
+  }
+  warn(text, focus) {
+    this.error = text;
+    const alert = this.shadowRoot.querySelector("[role=alert]");
+    if (alert) alert.textContent = text;
+    if (focus) {
+      focus.setAttribute("aria-invalid", "true");
+      focus.focus();
+    }
   }
   async save() {
-    const t = this.words, hass = this._hass, draft = this.draft;
-    if (draft.periods.some(p => !p.days.length || !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time))) {
-      this.message = t.invalid; this.render(); return;
+    if (this.busy) return;
+    const t = this.t,
+      mode = this.editing,
+      d = this.draft;
+    if (mode === "router") {
+      if (!Number.isInteger(d.days) || d.days < 1 || d.days > 365)
+        return this.warn(
+          t.badDays,
+          this.shadowRoot.querySelector("input[type=number]"),
+        );
+      if (!CLOCK.test(d.start) || !CLOCK.test(d.end) || d.start >= d.end)
+        return this.warn(
+          t.badWindow,
+          this.shadowRoot.querySelectorAll("input[type=time]")[1],
+        );
+    } else {
+      if (d.periods.some((p) => !p.days.length || !CLOCK.test(p.time)))
+        return this.warn(t.noDays);
+      if (d.enabled && !d.periods.length) return this.warn(t.emptyOn);
     }
-    if (draft.enabled && !draft.periods.length) {
-      this.message = t.first; this.render(); return;
-    }
+    this.error = "";
     this.busy = true;
-    this.message = "";
     this.render();
-    const api = "config/config_entries/options/flow";
-    let flowId;
+    let id;
+    const api = "config/config_entries/options/flow",
+      hass = this._hass;
     try {
-      const flow = await hass.callApi("POST", api, {handler: hass.states[this.config.entity].attributes.config_entry_id});
-      flowId = flow.flow_id;
-      const fields = Object.fromEntries(flow.data_schema.map(f => [f.name, f.default]));
-      if (this.baseline !== JSON.stringify(schedule(fields.restart_enabled, fields.periods))) throw new Error(t.stale);
-      const result = await hass.callApi("POST", api+"/"+flowId, {
-        interval: fields.interval, restart_enabled: draft.enabled, periods: draft.periods,
+      if (!same(this.baseline, this.current[mode])) throw new Error(t.changed);
+      const init = await hass.callApi("POST", api, {
+        handler: hass.states[this.config.entity].attributes.config_entry_id,
       });
-      if (result.type === "abort") throw new Error(t.stale);
+      id = init.flow_id;
+      const form = await hass.callApi("POST", api + "/" + id, {
+        next_step_id: mode,
+      });
+      if (form.type !== "form") throw new Error(t.missing);
+      const fields = Object.fromEntries(
+        form.data_schema.map((f) => [f.name, f.default]),
+      );
+      const previous =
+        mode === "router"
+          ? native(fields)
+          : weekly(fields.restart_enabled, fields.periods);
+      if (!same(this.baseline, previous)) throw new Error(t.changed);
+      const values =
+        mode === "router"
+          ? d
+          : { restart_enabled: d.enabled, periods: d.periods };
+      const result = await hass.callApi("POST", api + "/" + id, values);
+      if (result.type === "abort" && result.reason === "schedule_changed")
+        throw new Error(t.changed);
       if (result.type !== "create_entry") throw new Error(t.failed);
-      flowId = undefined;
-      this.current = schedule(draft.enabled, draft.periods);
-      this.draft = undefined;
-      this.message = t.saved;
+      id = null;
+      this.current[mode] = structuredClone(d);
+      this.finish(t.saved);
     } catch (err) {
-      this.message = err.message === t.stale ? t.stale : t.failed;
+      this.error = [t.changed, t.missing].includes(err.message)
+        ? err.message
+        : t.failed;
     } finally {
-      if (flowId) await hass.callApi("DELETE", api+"/"+flowId).catch(()=>{});
+      if (id) await hass.callApi("DELETE", api + "/" + id).catch(() => {});
       this.busy = false;
-      this.render();
+      if (this.editing) this.render();
     }
   }
 }
-if (!customElements.get("huawei-ont-restart-card")) customElements.define("huawei-ont-restart-card", HuaweiRestartCard);
+if (!customElements.get("huawei-ont-restart-card"))
+  customElements.define("huawei-ont-restart-card", HuaweiRestartCard);
