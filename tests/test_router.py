@@ -5,10 +5,14 @@ import unittest
 from aiohttp import web
 
 from custom_components.huawei_ont.router import (
+    AUTO_REBOOT,
+    AUTO_ROOT,
     CLIENTS,
     DEVICE,
     MAINTENANCE,
     OPTICS,
+    RADIO_LIST,
+    RADIO_ROOT,
     WIFI,
     InvalidAuth,
     Router,
@@ -53,6 +57,16 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.enabled = False
         self.name = "Test guest"
         self.secured = True
+        # Swapped radio order verifies that bands come from the firmware records.
+        self.radios = {1: ["5GHz", True], 2: ["2.4GHz", True]}
+        self.native = {
+            "Enable": 0,
+            "RunningDays": 15,
+            "RebootStartTime": 120,
+            "RebootEndTime": 330,
+            "TrafficKeepTime": 30,
+            "TrafficLimit": 1000,
+        }
         self.logins = self.logouts = self.writes = 0
         app = web.Application()
         app.router.add_route("*", "/{path:.*}", self.route)
@@ -109,9 +123,49 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         elif path == WIFI:
             text = (
                 TOKEN
+                + "var HiLinkRoll = '1'; function EnableSubmit(){};"
                 + profile(1, "Primary", True)
                 + profile(2, self.name, self.enabled, self.secured)
             )
+        elif path == RADIO_LIST:
+            text = (
+                ",".join(
+                    f'new stRadio("{RADIO_ROOT}{i}","{band}","{int(on)}")'
+                    for i, (band, on) in self.radios.items()
+                )
+                + ",null;"
+            )
+        elif path == AUTO_REBOOT:
+            args = ",".join(f'"{n}"' for n in self.native.values())
+            text = (
+                TOKEN
+                + f'function SubmitRebootConfig(){{}}; new stEnableReboot("{AUTO_ROOT}",{args}),null;'
+            )
+        elif path == "/html/ssmp/reboot/set.cgi":
+            self.assertEqual(request.query["x"], AUTO_ROOT)
+            data = dict(await request.post())
+            self.assertEqual(data.pop("x.X_HW_Token"), "example_token")
+            self.assertEqual(len(data), 1)
+            for key, value in data.items():
+                self.assertIn(key[2:], self.native)
+                self.native[key[2:]] = int(value)
+            self.writes += 1
+            text = "applied"
+        elif path == "/html/amp/wlanbasic/set.cgi" and request.query["y"].startswith(
+            RADIO_ROOT
+        ):
+            data = await request.post()
+            self.assertEqual(data["x.X_HW_Token"], "example_token")
+            instance = int(data["x.RadioInst"])
+            self.assertEqual(request.query["y"], RADIO_ROOT + str(instance))
+            self.assertEqual(
+                request.query["x"],
+                "InternetGatewayDevice.X_HW_DEBUG.AMP.SetWifiCoverEnable",
+            )
+            self.assertEqual(data["x.Enable"], data["y.Enable"])
+            self.radios[instance][1] = data["y.Enable"] == "1"
+            self.writes += 1
+            text = "applied"
         elif path == "/html/amp/wlanbasic/set.cgi":
             data = await request.post()
             self.assertEqual(request.query["y"], ADDRESS + "2")
@@ -195,6 +249,47 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
             await self.router.change_guest(2, self.name, enabled=True)
         self.assertFalse(self.restarted)
         self.assertEqual(self.writes, 0)
+
+    async def test_radios_are_independent(self):
+        state = await self.router.snapshot()
+        self.assertEqual(state.radios["2g"].instance, 2)
+        for band, other in (("5g", "2g"), ("2g", "5g")):
+            await self.router.set_radio(band, False)
+            read = await self.router.snapshot()
+            self.assertFalse(read.radios[band].enabled)
+            self.assertTrue(read.radios[other].enabled)
+            await self.router.set_radio(band, False)
+            await self.router.set_radio(band, True)
+        self.assertEqual(self.writes, 4)
+        self.assertEqual(self.logins, self.logouts)
+
+    async def test_native_restart_settings_are_separate_from_manual_restart(self):
+        for field, value in (
+            ("days", 7),
+            ("start", 230),
+            ("end", 450),
+            ("enabled", True),
+            ("enabled", False),
+        ):
+            policy = await self.router.set_native_restart(field, value)
+            self.assertEqual(getattr(policy, field), value)
+            self.assertEqual((await self.router.snapshot()).native_restart, policy)
+        for field, bad in (
+            ("days", 0),
+            ("days", 366),
+            ("end", 230),
+            ("start", 460),
+            ("start", -1),
+            ("end", 1440),
+            ("enabled", "yes"),
+        ):
+            with self.assertRaises(RouterError):
+                await self.router.set_native_restart(field, bad)
+        self.assertFalse(self.restarted)
+        self.assertEqual(self.writes, 5)
+        self.assertEqual(self.native["TrafficKeepTime"], 30)
+        self.assertEqual(self.native["TrafficLimit"], 1000)
+        self.assertEqual(self.logins, self.logouts)
 
     async def test_restart_form(self):
         await self.router.reboot()

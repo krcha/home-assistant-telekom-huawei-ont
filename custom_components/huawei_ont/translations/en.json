@@ -145,11 +145,33 @@
       },
       "restart_schedule": {
         "name": "Restart schedule"
+      },
+      "wifi_radio_2g": {
+        "name": "Wi-Fi 2.4 GHz"
+      },
+      "wifi_radio_5g": {
+        "name": "Wi-Fi 5 GHz"
+      },
+      "native_restart": {
+        "name": "Router-managed restart"
       }
     },
     "text": {
       "guest_ssid": {
         "name": "Guest Wi-Fi {slot} name"
+      }
+    },
+    "number": {
+      "native_restart_days": {
+        "name": "Running days before restart"
+      }
+    },
+    "time": {
+      "native_restart_start": {
+        "name": "Restart window start"
+      },
+      "native_restart_end": {
+        "name": "Restart window end"
       }
     }
   }

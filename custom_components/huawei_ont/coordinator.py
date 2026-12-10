@@ -107,6 +107,15 @@ class Coordinator(DataUpdateCoordinator):
                     await self.router.reboot()
                     self.online = False
                     self.last_read = None
+                elif action == "radio":
+                    band, enabled = args
+                    radio = await self.router.set_radio(band, enabled)
+                    self.sample = replace(
+                        self.sample, radios={**self.sample.radios, band: radio}
+                    )
+                elif action == "native_restart":
+                    policy = await self.router.set_native_restart(*args)
+                    self.sample = replace(self.sample, native_restart=policy)
                 elif action == "guest":
                     guest = await self.router.change_guest(*args, **kwargs)
                     self.sample = replace(

@@ -1,10 +1,12 @@
 """Local client for the HG8145X6-6Te web administration interface."""
+from __future__ import annotations
+
 import asyncio
 import base64
 import logging
 import re
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
 import aiohttp
@@ -15,6 +17,10 @@ OPTICS = "/html/amp/opticinfo/opticinfo.asp"
 CLIENTS = "/html/bbsp/common/GetLanUserDevInfo.asp"
 WIFI = "/html/amp/wlanbasic/WlanBasic.asp"
 MAINTENANCE = "/html/ssmp/cfgfile/cfgfile.asp"
+RADIO_LIST = "/html/amp/common/wlan_list.asp"
+AUTO_REBOOT = "/html/ssmp/reboot/reboot.asp"
+RADIO_ROOT = "InternetGatewayDevice.LANDevice.1.WiFi.Radio."
+AUTO_ROOT = "InternetGatewayDevice.X_HW_AutoReboot"
 EXTRA_SLOTS = {2, 3, 4, 6, 7, 8}
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,6 +121,64 @@ def profiles(page):
 
 
 @dataclass(frozen=True)
+class Radio:
+    instance: int
+    enabled: bool
+
+
+def radio_states(page):
+    result = {}
+    bands = {"2.4GHz": "2g", "2.4G": "2g", "5GHz": "5g", "5G": "5g"}
+    for row in records(page, "stRadio"):
+        if len(row) != 3:
+            continue
+        domain, frequency, enabled = row
+        band = bands.get(frequency)
+        if (
+            band
+            and domain in (RADIO_ROOT + "1", RADIO_ROOT + "2")
+            and enabled in ("0", "1")
+        ):
+            radio = Radio(int(domain[-1]), enabled == "1")
+            if band in result and result[band] != radio:
+                return {}
+            result[band] = radio
+    if len({r.instance for r in result.values()}) != len(result):
+        return {}
+    return result
+
+
+@dataclass(frozen=True)
+class NativeRestart:
+    enabled: bool
+    days: int
+    start: int
+    end: int
+    quiet_minutes: int
+    traffic_kbps: int
+
+    def validate(self):
+        if not (1 <= self.days <= 365 and 0 <= self.start < self.end < 1440):
+            raise RouterError(
+                "Choose 1–365 days and a start time earlier than the end time on the same day."
+            )
+        if not (1 <= self.quiet_minutes <= 60 and 1 <= self.traffic_kbps <= 5000):
+            raise RouterError("Unexpected router traffic settings.")
+
+
+def native_restart(page):
+    row = next(records(page, "stEnableReboot"), [])
+    if len(row) != 7 or row[0] != AUTO_ROOT or row[1] not in ("0", "1"):
+        return None
+    try:
+        config = NativeRestart(row[1] == "1", *(int(n) for n in row[2:]))
+        config.validate()
+    except (ValueError, RouterError):
+        return None
+    return config
+
+
+@dataclass(frozen=True)
 class Snapshot:
     serial: str
     model: str
@@ -122,9 +186,11 @@ class Snapshot:
     firmware: str
     values: dict
     guests: dict
+    radios: dict
+    native_restart: NativeRestart | None
 
 
-def parse_snapshot(device, optics, clients, wifi):
+def parse_snapshot(device, optics, clients, wifi, radio_page, restart_page):
     info = next(records(device, "stDeviceInfo"), [])
     if len(info) < 5 or not info[1] or info[4].upper() != "HG8145X6-6TE":
         raise Unsupported("Unsupported device information.")
@@ -151,7 +217,16 @@ def parse_snapshot(device, optics, clients, wifi):
         data.update(
             wifi_clients=online.count("WIFI"), wired_clients=online.count("ETH")
         )
-    return Snapshot(info[1], info[4], info[2], info[3], data, profiles(wifi))
+    return Snapshot(
+        info[1],
+        info[4],
+        info[2],
+        info[3],
+        data,
+        profiles(wifi),
+        radio_states(radio_page),
+        native_restart(restart_page),
+    )
 
 
 class Router:
@@ -253,7 +328,11 @@ class Router:
             optics = await optional("GET", OPTICS)
             clients = await optional("POST", CLIENTS)
             wifi = await optional("GET", WIFI)
-            return parse_snapshot(device, optics, clients, wifi)
+            radio_page = await optional("GET", RADIO_LIST)
+            restart_page = await optional("GET", AUTO_REBOOT)
+            return parse_snapshot(
+                device, optics, clients, wifi, radio_page, restart_page
+            )
 
     async def _verify_target(self, session):
         if self.expected_serial is None:
@@ -317,6 +396,99 @@ class Router:
                 ):
                     return changed
             raise RouterError("The router did not confirm the Wi-Fi change.")
+
+    async def set_radio(self, band, enabled):
+        if band not in {"2g", "5g"} or not isinstance(enabled, bool):
+            raise RouterError("Select a supported Wi-Fi band.")
+        async with self._logged_in() as (session, _):
+            await self._verify_target(session)
+
+            async def read():
+                return radio_states(
+                    await self._request(session, "GET", RADIO_LIST)
+                ).get(band)
+
+            current = await read()
+            if current is None:
+                raise Unsupported("Wi-Fi band unavailable.")
+            if current.enabled == enabled:
+                return current
+            page = await self._request(session, "GET", WIFI)
+            cover = scalar(page, "HiLinkRoll")
+            if cover not in {"0", "1"} or "function EnableSubmit()" not in page:
+                raise Unsupported("Unknown wireless control form.")
+            params = {
+                "y": RADIO_ROOT + str(current.instance),
+                "RequestFile": WIFI.lstrip("/"),
+            }
+            value = str(int(enabled))
+            if cover == "1":
+                params["x"] = "InternetGatewayDevice.X_HW_DEBUG.AMP.SetWifiCoverEnable"
+            await self._request(
+                session,
+                "POST",
+                "/html/amp/wlanbasic/set.cgi",
+                params=params,
+                data={
+                    "x.Enable": value,
+                    "x.RadioInst": str(current.instance),
+                    "y.Enable": value,
+                    "x.X_HW_Token": csrf(page),
+                },
+                headers={"Referer": self.address + WIFI},
+            )
+            for delay in (0, 1, 2):
+                await asyncio.sleep(delay)
+                changed = await read()
+                if changed == Radio(current.instance, enabled):
+                    return changed
+            raise RouterError("The router did not confirm the Wi-Fi radio change.")
+
+    async def set_native_restart(self, field, value):
+        fields = {
+            "enabled": "Enable",
+            "days": "RunningDays",
+            "start": "RebootStartTime",
+            "end": "RebootEndTime",
+        }
+        if field not in fields or type(value) is not (
+            bool if field == "enabled" else int
+        ):
+            raise RouterError("Invalid router restart setting.")
+        async with self._logged_in() as (session, _):
+            await self._verify_target(session)
+            page = await self._request(session, "GET", AUTO_REBOOT)
+            current = native_restart(page)
+            if current is None or "function SubmitRebootConfig()" not in page:
+                raise Unsupported(
+                    "The router does not expose automatic restart settings."
+                )
+            desired = replace(current, **{field: value})
+            desired.validate()
+            if desired == current:
+                return current
+            # Update only the field the user edited, preserving traffic limits and other settings.
+            await self._request(
+                session,
+                "POST",
+                "/html/ssmp/reboot/set.cgi",
+                params={"x": AUTO_ROOT, "RequestFile": AUTO_REBOOT.lstrip("/")},
+                data={
+                    "x." + fields[field]: str(int(value)),
+                    "x.X_HW_Token": csrf(page),
+                },
+                headers={"Referer": self.address + AUTO_REBOOT},
+            )
+            for delay in (0, 1, 2):
+                await asyncio.sleep(delay)
+                result = native_restart(
+                    await self._request(session, "GET", AUTO_REBOOT)
+                )
+                if result and getattr(result, field) == value:
+                    return result
+            raise RouterError(
+                "The router did not confirm the automatic restart setting."
+            )
 
     async def reboot(self):
         async with self._logged_in() as (session, _):

@@ -18,6 +18,8 @@ PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.SENSOR,
     Platform.BUTTON,
+    Platform.NUMBER,
+    Platform.TIME,
     Platform.SWITCH,
     Platform.TEXT,
 ]
@@ -29,7 +31,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(url, str(Path(__file__).with_name("restart-card.js")), False)]
     )
-    add_extra_js_url(hass, url + "?v=1.2.0")
+    add_extra_js_url(hass, url + "?v=1.3.0")
     return True
 
 

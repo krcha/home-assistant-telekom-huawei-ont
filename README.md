@@ -33,6 +33,7 @@ To change the address or credentials later, open **Devices & services → Teleko
 | Connectivity | Whether the local administration page responds, ICMP packet loss and average response time |
 | Optical link | GPON registration, transmit and receive power (dBm), module temperature, voltage and laser bias current |
 | System and clients | CPU and memory use, online Wi-Fi and wired client counts |
+| Wi-Fi bands | Independent 2.4 GHz and 5 GHz radio switches, with state read back from the router |
 | Guest Wi-Fi | A switch and editable network name for each existing secondary SSID |
 | Maintenance | Time of the last successful reading, refresh on demand and router restart |
 
@@ -40,7 +41,11 @@ Home Assistant checks reachability every **15 minutes** by default. In **Configu
 
 **Guest Wi-Fi** controls only secondary SSIDs already configured on the router. If none exist, create a secondary SSID in the router interface and press **Refresh diagnostics**. Enabling a profile requires WPA2-Personal with AES. The switch reads the result back from the router. The name field accepts up to 32 UTF-8 bytes. Guest isolation depends on the router configuration.
 
-**Scheduled restart** is off by default. In **Configure → Weekly restart times**, add a time and select its weekdays. Add another entry for a different hour, including a second restart on the same day. Enable the schedule when ready. Overlapping entries run once per minute, including when clocks go back. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
+**Weekly restart in Home Assistant.** This schedule is off by default. In **Configure → Weekly restart times**, add a time and select its weekdays. Add another entry for a different hour, including a second restart on the same day. Enable the schedule when ready. Overlapping entries run once per minute, including when clocks go back. A restart interrupts the internet connection. Home Assistant must be running at that time. A missed restart is skipped.
+
+**Automatic restart on the router.** On the Huawei device page, set **Running days before restart** (1–365) and the start and end of the restart window, then turn on **Router-managed restart**. These settings are saved on the ONT and work while Home Assistant is offline. The firmware uses uptime and traffic conditions within one local time window. It has no weekday selector or exact-time guarantee. Keep the end later than the start on the same day. If moving the whole window later than its current end, change the end first. The switch attributes show the router’s traffic threshold and quiet period. The device policy and the HA weekly timer are independent. Enable only the one you want to run.
+
+**Wi-Fi radios.** Each switch controls a whole frequency band, including secondary SSIDs on it. Devices using that band lose connectivity when you turn it off. Use a wired Home Assistant host if you need to control both bands independently of Wi-Fi availability.
 
 ### Dashboard schedule editor
 

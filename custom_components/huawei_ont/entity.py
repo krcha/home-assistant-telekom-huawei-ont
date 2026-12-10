@@ -29,6 +29,16 @@ class RouterEntity(CoordinatorEntity):
         return super().available and self.coordinator.online
 
 
+class NativeRestartEntity(RouterEntity):
+    @property
+    def policy(self):
+        return self.coordinator.sample.native_restart
+
+    @property
+    def available(self):
+        return super().available and self.coordinator.fresh and self.policy is not None
+
+
 class GuestEntity(RouterEntity):
     def __init__(self, coordinator, slot, key):
         super().__init__(coordinator, f"{key}_{slot}")

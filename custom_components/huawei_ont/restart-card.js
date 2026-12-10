@@ -1,7 +1,7 @@
 /* Weekly router restart editor. All changes go through the HA options flow. */
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const SR = {
-  title: "Raspored restarta", on: "Uključen", off: "Isključen", edit: "Izmeni raspored",
+  title: "Nedeljni raspored iz HA", on: "Uključen", off: "Isključen", edit: "Izmeni raspored",
   enable: "Automatski restart", add: "Dodaj termin", remove: "Ukloni termin",
   save: "Sačuvaj", cancel: "Otkaži", empty: "Nema zakazanih termina.",
   days: ["Pon", "Uto", "Sre", "Čet", "Pet", "Sub", "Ned"], time: "Vreme",
@@ -12,7 +12,7 @@ const SR = {
   missing: "Raspored rutera nije dostupan.", saving: "Čuvanje…",
 };
 const EN = {
-  title: "Restart schedule", on: "On", off: "Off", edit: "Edit schedule",
+  title: "Weekly restart from HA", on: "On", off: "Off", edit: "Edit schedule",
   enable: "Automatic restart", add: "Add time", remove: "Remove time",
   save: "Save", cancel: "Cancel", empty: "No scheduled times.",
   days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], time: "Time",
